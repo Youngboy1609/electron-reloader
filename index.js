@@ -1,4 +1,5 @@
 'use strict';
+const {spawn} = require('child_process');
 const {inspect} = require('util');
 const path = require('path');
 const electron = require('electron');
@@ -29,6 +30,20 @@ function getMainProcessPaths(topModuleObject, cwd) {
 	getPaths(topModuleObject);
 
 	return paths;
+}
+
+function restartApp() {
+	if (process.defaultApp && !electron.app.isPackaged) {
+		if (typeof electron.app.releaseSingleInstanceLock === 'function') {
+			electron.app.releaseSingleInstanceLock();
+		}
+
+		spawn(process.execPath, process.argv.slice(1), {stdio: 'inherit'});
+	} else {
+		electron.app.relaunch();
+	}
+
+	electron.app.exit(0);
 }
 
 module.exports = (moduleObject, options = {}) => {
@@ -87,8 +102,7 @@ module.exports = (moduleObject, options = {}) => {
 			// Prevent multiple instances of Electron from being started due to the change
 			// handler being called multiple times before the original instance exits.
 			if (!isRelaunching) {
-				electron.app.relaunch();
-				electron.app.exit(0);
+				restartApp();
 			}
 
 			isRelaunching = true;
